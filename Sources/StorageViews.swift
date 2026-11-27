@@ -1,0 +1,240 @@
+import SwiftUI
+import SwiftData
+
+/// Storage tab: rooms at the top level; drill in to furniture, sections and containers.
+struct StorageView: View {
+    @Environment(\.modelContext) private var context
+    @Query(sort: \StorageLocation.name) private var allLocations: [StorageLocation]
+
+    @State private var addingRoom = false
+    @State private var newRoomName = ""
+
+    private var rooms: [StorageLocation] {
+        allLocations.filter { $0.parent == nil }.sorted(by: StorageLocation.displayOrder)
+    }
+
+    private static let suggestedRooms = ["Craft room", "Loft", "Garage", "Cupboard"]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if rooms.isEmpty {
+                    ContentUnavailableView {
+                        Label("Set up your storage", systemImage: "archivebox")
+                    } description: {
+                        Text("Start with the rooms where you keep supplies. You can add furniture and containers to each room whenever you like.")
+                    } actions: {
+                        ForEach(Self.suggestedRooms, id: \.self) { name in
+                            Button("Add \(name.lowercased())") { addRoom(named: name) }
+                        }
+                        Button("Add another room…") { addingRoom = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    List {
+                        ForEach(rooms) { room in
+                            NavigationLink(value: room) { LocationRow(location: room) }
+                        }
+                        .onDelete { offsets in
+                            for index in offsets { context.delete(rooms[index]) }
+                            try? context.save()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Storage")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        addingRoom = true
+                    } label: {
+                        Label("Add room", systemImage: "plus")
+                    }
+                }
+            }
+            .alert("New room", isPresented: $addingRoom) {
+                TextField("e.g. Craft room", text: $newRoomName)
+                Button("Add") {
+                    addRoom(named: newRoomName)
+                    newRoomName = ""
+                }
+                Button("Cancel", role: .cancel) { newRoomName = "" }
+            }
+            .navigationDestination(for: StorageLocation.self) { LocationDetailView(location: $0) }
+            .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
+        }
+    }
+
+    private func addRoom(named name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        context.insert(StorageLocation(name: trimmed, kind: "room"))
+        try? context.save()
+    }
+}
+
+struct LocationRow: View {
+    let location: StorageLocation
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: location.symbol)
+                .foregroundStyle(.tint)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(location.name)
+                Text(location.code)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            let count = location.itemCount
+            if count > 0 {
+                Text("\(count)")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// One place: what's inside it, the items kept here, and actions.
+struct LocationDetailView: View {
+    @Environment(\.modelContext) private var context
+    @Bindable var location: StorageLocation
+
+    @State private var showingBuilder = false
+    @State private var showingPutAway = false
+    @State private var renaming = false
+
+    private var children: [StorageLocation] {
+        location.children.sorted(by: StorageLocation.displayOrder)
+    }
+
+    private var lines: [StockLine] {
+        location.stockLines.sorted { ($0.item?.name ?? "") < ($1.item?.name ?? "") }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Label code") {
+                    Text(location.code).font(.body.monospaced())
+                }
+                if location.parent != nil {
+                    LabeledContent("Path", value: location.path)
+                }
+            }
+
+            if !children.isEmpty {
+                Section(location.kind == "room" ? "Furniture" : "Inside") {
+                    ForEach(children) { child in
+                        NavigationLink(value: child) { LocationRow(location: child) }
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { context.delete(children[index]) }
+                        try? context.save()
+                    }
+                }
+            }
+
+            Section("Kept here") {
+                if lines.isEmpty {
+                    Text("Nothing here yet")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(lines) { line in
+                        if let item = line.item {
+                            NavigationLink(value: item) {
+                                HStack {
+                                    ItemRow(item: item)
+                                    if line.quantity > 1 {
+                                        Text("× \(line.quantity)").foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Button {
+                    showingPutAway = true
+                } label: {
+                    Label("Put items away here", systemImage: "tray.and.arrow.down")
+                }
+            }
+        }
+        .navigationTitle(location.name)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showingBuilder = true
+                    } label: {
+                        Label(location.kind == "room" ? "Add furniture" : "Add storage inside",
+                              systemImage: "plus.square.on.square")
+                    }
+                    Button {
+                        renaming = true
+                    } label: {
+                        Label("Rename", systemImage: "pencil")
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        .alert("Rename", isPresented: $renaming) {
+            TextField("Name", text: $location.name)
+            Button("Done") { try? context.save() }
+        }
+        .sheet(isPresented: $showingBuilder) {
+            StorageBuilderView(parent: location)
+        }
+        .sheet(isPresented: $showingPutAway) {
+            PutAwayView(location: location)
+        }
+    }
+}
+
+extension StorageLocation {
+    /// Order places naturally: "Box 2" before "Box 10".
+    static func displayOrder(_ a: StorageLocation, _ b: StorageLocation) -> Bool {
+        a.name.localizedStandardCompare(b.name) == .orderedAscending
+    }
+
+    var symbol: String {
+        switch kind {
+        case "room": return "house"
+        case "furniture": return "archivebox"
+        case "section": return "square.stack"
+        default: return "shippingbox"
+        }
+    }
+
+    /// This place's part of a label code: initials plus number, e.g. "Craft room" → "CR", "Box 3" → "B3".
+    var codePart: String {
+        let words = name.split(separator: " ")
+        let initials = words
+            .filter { Int($0) == nil }
+            .compactMap { $0.first }
+            .map { String($0).uppercased() }
+            .joined()
+        let digits = number.map(String.init) ?? words.last.flatMap { Int($0) }.map(String.init) ?? ""
+        return initials + digits
+    }
+
+    /// Full label code built from the path, e.g. "CR-W1-S2-B3".
+    var code: String {
+        var parts = [codePart]
+        var current = parent
+        while let place = current {
+            parts.insert(place.codePart, at: 0)
+            current = place.parent
+        }
+        return parts.joined(separator: "-")
+    }
+
+    /// Items kept here and in everything inside.
+    var itemCount: Int {
+        stockLines.reduce(0) { $0 + $1.quantity } + children.reduce(0) { $0 + $1.itemCount }
+    }
+}
