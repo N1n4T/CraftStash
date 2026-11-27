@@ -162,15 +162,6 @@ struct TimHoltzImportView: View {
             } footer: {
                 Text("Each item comes in with quantity 1 and no location yet. Items whose category is a best guess go on Needs details so you can check them.")
             }
-            Section("By category") {
-                ForEach(countsByCategory) { entry in
-                    LabeledContent {
-                        Text("\(entry.count)")
-                    } label: {
-                        Label(entry.name, systemImage: Taxonomy.symbol(for: entry.name))
-                    }
-                }
-            }
             Section {
                 Button {
                     importAll()
@@ -185,6 +176,15 @@ struct TimHoltzImportView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(newProducts.isEmpty || isImporting)
                 .listRowBackground(Color.clear)
+            }
+            Section("By category") {
+                ForEach(countsByCategory) { entry in
+                    LabeledContent {
+                        Text("\(entry.count)")
+                    } label: {
+                        Label(entry.name, systemImage: Taxonomy.symbol(for: entry.name))
+                    }
+                }
             }
         }
     }
