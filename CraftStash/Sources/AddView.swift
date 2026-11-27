@@ -126,11 +126,28 @@ struct TimHoltzImportView: View {
                 load(result)
             }
             .task {
-                // Open the file picker once the sheet has finished appearing.
+                // A file copied into the app's own folder is used straight away.
+                if let copied = Self.copiedEmailFile() {
+                    load(.success(copied))
+                    return
+                }
+                // Otherwise open the file picker once the sheet has finished appearing.
                 try? await Task.sleep(for: .milliseconds(400))
                 if products.isEmpty { pickingFile = true }
             }
         }
+    }
+
+    /// An .eml file placed in the app's Documents folder (for example copied
+    /// there on a Mac while testing in the simulator).
+    private static func copiedEmailFile() -> URL? {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+              let files = try? FileManager.default.contentsOfDirectory(at: documents, includingPropertiesForKeys: nil)
+        else { return nil }
+        return files
+            .filter { $0.pathExtension.lowercased() == "eml" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .last
     }
 
     private var preview: some View {
