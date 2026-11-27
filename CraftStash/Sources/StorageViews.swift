@@ -211,7 +211,9 @@ extension StorageLocation {
     }
 
     /// This place's part of a label code: initials plus number, e.g. "Craft room" → "CR", "Box 3" → "B3".
-    var codePart: String {
+    var codePart: String { Self.codePart(for: name, number: number) }
+
+    static func codePart(for name: String, number: Int?) -> String {
         let words = name.split(separator: " ")
         let initials = words
             .filter { Int($0) == nil }

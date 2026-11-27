@@ -52,7 +52,8 @@ struct StorageBuilderView: View {
     let parent: StorageLocation
 
     @State private var furnitureType: FurnitureType = .cubeUnit
-    @State private var otherName = ""
+    /// Your own name for the furniture; empty means use the suggestion.
+    @State private var customName = ""
     @State private var groups: [StorageGroupSpec]
 
     private static let words = ["Shelf", "Drawer", "Box", "Tier", "Row", "Basket", "Crate", "Bin", "Binder", "Pocket"]
@@ -67,15 +68,18 @@ struct StorageBuilderView: View {
     private var addingFurniture: Bool { parent.kind == "room" }
 
     private var furnitureBaseName: String {
-        if furnitureType == .other {
-            let trimmed = otherName.trimmingCharacters(in: .whitespaces)
-            return trimmed.isEmpty ? "Furniture" : trimmed
-        }
-        return furnitureType.rawValue
+        furnitureType == .other ? "Furniture" : furnitureType.rawValue
     }
 
-    private var furnitureName: String {
+    /// The suggested name, e.g. "Trolley 2".
+    private var suggestedName: String {
         "\(furnitureBaseName) \(Self.nextNumber(for: furnitureBaseName, in: parent))"
+    }
+
+    /// Your name if you typed one, otherwise the suggestion.
+    private var furnitureName: String {
+        let trimmed = customName.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? suggestedName : trimmed
     }
 
     private var activeGroups: [StorageGroupSpec] {
@@ -106,10 +110,13 @@ struct StorageBuilderView: View {
                         Picker("Type", selection: $furnitureType) {
                             ForEach(FurnitureType.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        if furnitureType == .other {
-                            TextField("Name, e.g. Bookcase", text: $otherName)
+                        LabeledContent("Name") {
+                            TextField("Name", text: $customName, prompt: Text(suggestedName))
+                                .multilineTextAlignment(.trailing)
                         }
-                        LabeledContent("Will be called", value: furnitureName)
+                        LabeledContent("Label code", value: StorageLocation.codePart(for: furnitureName, number: nil))
+                    } footer: {
+                        Text("Call it anything, e.g. Ink trolley or Big blue unit. Leave it blank to use the suggestion.")
                     }
                 }
 
@@ -163,8 +170,10 @@ struct StorageBuilderView: View {
     private func create() {
         let host: StorageLocation
         if addingFurniture {
-            let number = Self.nextNumber(for: furnitureBaseName, in: parent)
-            host = makePlace(name: "\(furnitureBaseName) \(number)", kind: "furniture", number: number, parent: parent)
+            let name = furnitureName
+            // Keep a number only if the name ends in one, e.g. "Trolley 2".
+            let number = name.split(separator: " ").last.flatMap { Int($0) }
+            host = makePlace(name: name, kind: "furniture", number: number, parent: parent)
         } else {
             host = parent
         }
@@ -189,7 +198,7 @@ struct StorageBuilderView: View {
     }
 
     /// Insert first, then attach to the parent, so SwiftData links them in the same context.
-    private func makePlace(name: String, kind: String, number: Int, parent: StorageLocation) -> StorageLocation {
+    private func makePlace(name: String, kind: String, number: Int?, parent: StorageLocation) -> StorageLocation {
         let place = StorageLocation(name: name, kind: kind, number: number)
         context.insert(place)
         place.parent = parent
