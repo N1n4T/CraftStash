@@ -1,7 +1,7 @@
 import Foundation
 
 /// One product read from the timholtz.com "My Inventory" email.
-struct ImportedProduct: Hashable {
+nonisolated struct ImportedProduct: Hashable {
     let brand: String
     let line: String
     let name: String
@@ -16,7 +16,7 @@ struct ImportedProduct: Hashable {
 /// "Brand > Line" breadcrumb, the product name (often linked to a shop page)
 /// and the product code. Outlook wraps links in Safe Links but keeps the
 /// real address in an `originalsrc` attribute, which is used here.
-enum TimHoltzEmailParser {
+nonisolated enum TimHoltzEmailParser {
 
     static func parse(data: Data) -> [ImportedProduct] {
         // The email is sent as iso-8859-1, so every byte is a valid Latin-1 character.
