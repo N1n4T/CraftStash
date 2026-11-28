@@ -38,6 +38,10 @@ enum Taxonomy {
                     types: ["Boxes", "Binders", "Racks"]),
     ]
 
+    /// Colour families for filtering; the maker's own colour name is kept as well.
+    static let colourFamilies = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink",
+                                 "Brown", "Neutral", "Black", "White", "Metallic", "Multi"]
+
     static func symbol(for category: String) -> String {
         categories.first { $0.name == category }?.symbol ?? "questionmark.square"
     }
@@ -136,6 +140,9 @@ enum ThemeSuggester {
         ("Birthday", ["birthday", "celebrate", "party"]),
         ("Lettering", ["handwritten", "script", "alphabet", "words", "quote", "sentiment"]),
     ]
+
+    /// Every theme the app knows, for picking from a list.
+    static var allThemes: [String] { keywords.map(\.theme) }
 
     static func suggest(for name: String) -> [String] {
         let words = name.lowercased()

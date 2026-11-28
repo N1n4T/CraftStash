@@ -5,6 +5,7 @@ import SwiftData
 struct ItemDetailView: View {
     @Bindable var item: Item
     @State private var moving = false
+    @State private var editing = false
 
     var body: some View {
         List {
@@ -42,22 +43,30 @@ struct ItemDetailView: View {
                     Label(item.stockLines.isEmpty ? "Put away" : "Move",
                           systemImage: "arrow.right.square")
                 }
-                Stepper("Quantity: \(item.quantity)", value: $item.quantity, in: 0...999)
             }
 
             Section("Details") {
+                if item.needsDetails {
+                    Button {
+                        editing = true
+                    } label: {
+                        Label("Category is a best guess. Tap to check.", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.orange)
+                    }
+                }
                 LabeledContent("Category", value: "\(item.category) › \(item.typeName)")
                 if !item.productCode.isEmpty {
                     LabeledContent("Product code", value: item.productCode)
                 }
+                let colour = [item.colourName, item.colourFamily].compactMap { $0 }.joined(separator: " · ")
+                if !colour.isEmpty {
+                    LabeledContent("Colour", value: colour)
+                }
                 if !item.themes.isEmpty {
                     LabeledContent("Themes", value: item.themes.joined(separator: ", "))
                 }
-                LabeledContent("Added from", value: item.source)
-                if item.needsDetails {
-                    Label("Category or details to check", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.orange)
-                }
+                Stepper(item.quantity == 0 ? "Quantity: used up" : "Quantity: \(item.quantity)",
+                        value: $item.quantity, in: 0...999)
             }
 
             if let link = item.productPageURL, let url = URL(string: link) {
@@ -67,11 +76,25 @@ struct ItemDetailView: View {
                     }
                 }
             }
+
+            Section {
+                LabeledContent("Added from", value: item.source)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { editing = true }
+            }
+        }
         .sheet(isPresented: $moving) {
             MoveItemView(item: item)
+        }
+        .sheet(isPresented: $editing) {
+            ItemEditView(item: item)
         }
     }
 }

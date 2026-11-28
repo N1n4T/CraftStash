@@ -5,6 +5,8 @@ import SwiftData
 struct StashView: View {
     @Query(sort: \Item.name) private var items: [Item]
     @State private var searchText = ""
+    @State private var showingImport = false
+    var goToStorage: () -> Void = {}
 
     private var results: [Item] { ItemSearch.filter(items, text: searchText) }
 
@@ -13,9 +15,22 @@ struct StashView: View {
             Group {
                 if items.isEmpty {
                     ContentUnavailableView {
-                        Label("Your stash is empty", systemImage: "square.grid.2x2")
+                        Label("Welcome to CraftStash", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Use the Add tab to import your Tim Holtz inventory.")
+                        Text("Bring in your supplies first, or start by setting up where you keep them. You can do the other any time.")
+                    } actions: {
+                        Button {
+                            showingImport = true
+                        } label: {
+                            Label("Import Tim Holtz inventory", systemImage: "envelope.open")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button {
+                            goToStorage()
+                        } label: {
+                            Label("Set up storage", systemImage: "archivebox")
+                        }
+                        .buttonStyle(.bordered)
                     }
                 } else if searchText.isEmpty {
                     CategoryTiles(items: items)
@@ -24,6 +39,7 @@ struct StashView: View {
                 }
             }
             .navigationTitle("Stash")
+            .sheet(isPresented: $showingImport) { TimHoltzImportView() }
             .searchable(text: $searchText, prompt: "Name, code, brand or theme")
             .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
             .navigationDestination(for: CategoryDef.self) { category in
@@ -56,9 +72,14 @@ struct CategoryTiles: View {
     }
 
     var body: some View {
+        // Count once per redraw, not once per tile.
+        let counts = self.counts
+        // Categories with items first; empty ones at the end.
+        let ordered = Taxonomy.categories.filter { (counts[$0.name] ?? 0) > 0 }
+            + Taxonomy.categories.filter { (counts[$0.name] ?? 0) == 0 }
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                ForEach(Taxonomy.categories) { category in
+                ForEach(ordered) { category in
                     let count = counts[category.name] ?? 0
                     NavigationLink(value: category) {
                         VStack(alignment: .leading, spacing: 8) {

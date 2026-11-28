@@ -8,6 +8,7 @@ struct StorageView: View {
 
     @State private var addingRoom = false
     @State private var newRoomName = ""
+    @State private var pendingDelete: StorageLocation?
 
     private var rooms: [StorageLocation] {
         allLocations.filter { $0.parent == nil }.sorted(by: StorageLocation.displayOrder)
@@ -36,8 +37,7 @@ struct StorageView: View {
                             NavigationLink(value: room) { LocationRow(location: room) }
                         }
                         .onDelete { offsets in
-                            for index in offsets { context.delete(rooms[index]) }
-                            try? context.save()
+                            if let index = offsets.first { pendingDelete = rooms[index] }
                         }
                     }
                 }
@@ -60,6 +60,7 @@ struct StorageView: View {
                 }
                 Button("Cancel", role: .cancel) { newRoomName = "" }
             }
+            .confirmStorageDelete($pendingDelete)
             .navigationDestination(for: StorageLocation.self) { LocationDetailView(location: $0) }
             .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
         }
@@ -105,6 +106,7 @@ struct LocationDetailView: View {
     @State private var showingBuilder = false
     @State private var showingPutAway = false
     @State private var renaming = false
+    @State private var pendingDelete: StorageLocation?
 
     private var children: [StorageLocation] {
         location.children.sorted(by: StorageLocation.displayOrder)
@@ -131,8 +133,7 @@ struct LocationDetailView: View {
                         NavigationLink(value: child) { LocationRow(location: child) }
                     }
                     .onDelete { offsets in
-                        for index in offsets { context.delete(children[index]) }
-                        try? context.save()
+                        if let index = offsets.first { pendingDelete = children[index] }
                     }
                 }
             }
@@ -182,6 +183,7 @@ struct LocationDetailView: View {
                 }
             }
         }
+        .confirmStorageDelete($pendingDelete)
         .alert("Rename", isPresented: $renaming) {
             TextField("Name", text: $location.name)
             Button("Done") { try? context.save() }
@@ -238,5 +240,60 @@ extension StorageLocation {
     /// Items kept here and in everything inside.
     var itemCount: Int {
         stockLines.reduce(0) { $0 + $1.quantity } + children.reduce(0) { $0 + $1.itemCount }
+    }
+}
+
+/// Asks before deleting a place, saying what else goes with it.
+struct ConfirmStorageDelete: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Binding var place: StorageLocation?
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            place.map { "Delete \($0.name)?" } ?? "Delete?",
+            isPresented: Binding(get: { place != nil }, set: { if !$0 { place = nil } }),
+            titleVisibility: .visible,
+            presenting: place
+        ) { target in
+            Button("Delete", role: .destructive) {
+                context.delete(target)
+                try? context.save()
+                place = nil
+            }
+            Button("Cancel", role: .cancel) { place = nil }
+        } message: { target in
+            Text(target.deleteSummary)
+        }
+    }
+}
+
+extension View {
+    func confirmStorageDelete(_ place: Binding<StorageLocation?>) -> some View {
+        modifier(ConfirmStorageDelete(place: place))
+    }
+}
+
+extension StorageLocation {
+    /// How many places sit inside this one, at any depth.
+    var descendantCount: Int {
+        children.reduce(0) { $0 + 1 + $1.descendantCount }
+    }
+
+    /// How many items are stored here or anywhere inside.
+    var itemsInside: Int {
+        stockLines.count + children.reduce(0) { $0 + $1.itemsInside }
+    }
+
+    var deleteSummary: String {
+        var parts: [String] = []
+        let places = descendantCount
+        if places > 0 {
+            parts.append("This also removes the \(places) \(places == 1 ? "place" : "places") inside it.")
+        }
+        let items = itemsInside
+        parts.append(items == 0
+                     ? "Nothing is stored here."
+                     : "\(items) \(items == 1 ? "item" : "items") stored here will go back to Needs a location.")
+        return parts.joined(separator: " ")
     }
 }

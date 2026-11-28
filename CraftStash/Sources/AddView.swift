@@ -40,51 +40,63 @@ struct AddView: View {
 struct TimHoltzImportView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query private var existingItems: [Item]
-
     @State private var pickingFile = false
     @State private var products: [ImportedProduct] = []
     @State private var errorMessage: String?
     @State private var isImporting = false
+    @State private var importDone = 0
     @State private var importedCount: Int?
 
-    private var existingKeys: Set<String> { Set(existingItems.map(\.matchKey)) }
+    // Worked out once when the file is read, not on every redraw.
+    @State private var newProducts: [ImportedProduct] = []
+    @State private var countsByCategory: [CategoryCount] = []
+    @State private var reviewCount = 0
 
-    private var newProducts: [ImportedProduct] {
-        let keys = existingKeys
-        var seen = Set<String>()
-        return products.filter { p in
-            let key = Item.makeMatchKey(code: p.code, name: p.name)
-            guard !keys.contains(key), !seen.contains(key) else { return false }
-            seen.insert(key)
-            return true
-        }
-    }
-
-    private struct CategoryCount: Identifiable {
+    struct CategoryCount: Identifiable {
         let name: String
         let count: Int
         var id: String { name }
     }
 
-    private var countsByCategory: [CategoryCount] {
-        var counts: [String: Int] = [:]
-        for p in newProducts {
-            counts[TimHoltzMapping.map(brand: p.brand, line: p.line).category, default: 0] += 1
+    /// Compares the email with what's already in the stash, and counts by category.
+    private func computePreview() {
+        let existing = (try? context.fetch(FetchDescriptor<Item>())) ?? []
+        let keys = Set(existing.map(\.matchKey))
+        var seen = Set<String>()
+        let fresh = products.filter { p in
+            let key = Item.makeMatchKey(code: p.code, name: p.name)
+            guard !keys.contains(key), !seen.contains(key) else { return false }
+            seen.insert(key)
+            return true
         }
-        return counts
+        var counts: [String: Int] = [:]
+        var review = 0
+        for p in fresh {
+            let mapped = TimHoltzMapping.map(brand: p.brand, line: p.line)
+            counts[mapped.category, default: 0] += 1
+            if mapped.needsReview { review += 1 }
+        }
+        newProducts = fresh
+        countsByCategory = counts
             .map { CategoryCount(name: $0.key, count: $0.value) }
             .sorted { $0.count > $1.count }
-    }
-
-    private var reviewCount: Int {
-        newProducts.filter { TimHoltzMapping.map(brand: $0.brand, line: $0.line).needsReview }.count
+        reviewCount = review
     }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let importedCount {
+                if isImporting {
+                    VStack(spacing: 16) {
+                        ProgressView(value: Double(importDone), total: Double(max(newProducts.count, 1)))
+                        Text("Importing \(importDone) of \(newProducts.count)…")
+                            .font(.headline)
+                        Text("You can keep the app open; this takes a few seconds.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(32)
+                } else if let importedCount {
                     ContentUnavailableView {
                         Label("Imported \(importedCount) items", systemImage: "checkmark.circle")
                     } description: {
@@ -119,8 +131,10 @@ struct TimHoltzImportView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(isImporting)
                 }
             }
+            .interactiveDismissDisabled(isImporting)
             .fileImporter(isPresented: $pickingFile,
                           allowedContentTypes: [.emailMessage, .data]) { result in
                 load(result)
@@ -204,6 +218,7 @@ struct TimHoltzImportView: View {
                 } else {
                     errorMessage = nil
                     products = parsed
+                    computePreview()
                 }
             } catch {
                 errorMessage = error.localizedDescription
@@ -211,28 +226,42 @@ struct TimHoltzImportView: View {
         }
     }
 
+    /// Saves in batches, pausing between them so the screen can show progress
+    /// instead of appearing frozen.
     private func importAll() {
-        isImporting = true
         let toAdd = newProducts
-        for p in toAdd {
-            let mapped = TimHoltzMapping.map(brand: p.brand, line: p.line)
-            let item = Item(
-                name: p.name,
-                brand: mapped.brand,
-                productLine: mapped.productLine,
-                category: mapped.category,
-                typeName: mapped.type,
-                productCode: p.code,
-                themes: ThemeSuggester.suggest(for: p.name),
-                imageURL: p.imageURL,
-                productPageURL: p.productURL,
-                source: "Tim Holtz import",
-                needsDetails: mapped.needsReview || p.code.isEmpty || p.code == "0"
-            )
-            context.insert(item)
+        importDone = 0
+        isImporting = true
+        Task {
+            for (index, p) in toAdd.enumerated() {
+                context.insert(makeItem(from: p))
+                if (index + 1) % 150 == 0 {
+                    try? context.save()
+                    importDone = index + 1
+                    try? await Task.sleep(for: .milliseconds(15))
+                }
+            }
+            try? context.save()
+            importDone = toAdd.count
+            isImporting = false
+            importedCount = toAdd.count
         }
-        try? context.save()
-        isImporting = false
-        importedCount = toAdd.count
+    }
+
+    private func makeItem(from p: ImportedProduct) -> Item {
+        let mapped = TimHoltzMapping.map(brand: p.brand, line: p.line)
+        return Item(
+            name: p.name,
+            brand: mapped.brand,
+            productLine: mapped.productLine,
+            category: mapped.category,
+            typeName: mapped.type,
+            productCode: p.code,
+            themes: ThemeSuggester.suggest(for: p.name),
+            imageURL: p.imageURL,
+            productPageURL: p.productURL,
+            source: "Tim Holtz import",
+            needsDetails: mapped.needsReview || p.code.isEmpty || p.code == "0"
+        )
     }
 }

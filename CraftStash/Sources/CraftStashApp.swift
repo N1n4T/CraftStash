@@ -12,17 +12,27 @@ struct CraftStashApp: App {
 }
 
 /// The four MVP tabs. Inspiration arrives after the MVP.
+enum AppTab: Hashable {
+    case stash, add, storage, todo
+}
+
 struct RootView: View {
+    @State private var tab: AppTab = .stash
+
     var body: some View {
-        TabView {
-            StashView()
+        TabView(selection: $tab) {
+            StashView(goToStorage: { tab = .storage })
                 .tabItem { Label("Stash", systemImage: "square.grid.2x2") }
+                .tag(AppTab.stash)
             AddView()
                 .tabItem { Label("Add", systemImage: "plus.circle") }
+                .tag(AppTab.add)
             StorageView()
                 .tabItem { Label("Storage", systemImage: "archivebox") }
+                .tag(AppTab.storage)
             ToDoView()
                 .tabItem { Label("To do", systemImage: "checklist") }
+                .tag(AppTab.todo)
         }
     }
 }

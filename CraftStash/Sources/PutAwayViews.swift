@@ -88,6 +88,8 @@ struct MoveItemView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Only ask where it's coming from if there's more than one choice.
+                if (unplaced > 0 ? 1 : 0) + item.stockLines.count > 1 {
                 Section("From") {
                     Picker("From", selection: $source) {
                         if unplaced > 0 {
@@ -100,6 +102,7 @@ struct MoveItemView: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
+                }
                 }
 
                 if available > 1 {
