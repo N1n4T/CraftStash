@@ -16,6 +16,17 @@ CraftStash helps crafters with big stashes **use what they already own**, **avoi
 - Label codes (CR, CU1…) are hidden; locations show by name.
 - **Colour families are filled in automatically** for inks, paints and mediums: Distress colours from a lookup of their names, other inks from colour words in the name. Only gaps are filled; you can change any colour on the Edit screen. Seasonal Distress colours (Halloween and holiday crayons) and a few alcohol inks with unclear names are left for you.
 
+## Iteration 1, round 2 (built)
+
+- **Inspire tab** in the middle of the menu; the app opens on it. Today's picks, a small daily challenge built from the picks, a colour story (three of your inks that blend), theme of the day (your stamps, dies and stencils for one theme), and Goes well together. Stash keeps Today's picks and Goes well together too.
+- **Find ideas**: YouTube or Pinterest searches for an item, a colour story or a theme. Plain search pages, no accounts.
+- **In-app pages**: product pages and Find ideas open inside CraftStash (Apple's in-app browser, with its own Open in Safari button).
+- **Quantity**: a big − / + control on consumables (inks, paints, mediums, paper, ephemera, embellishments, adhesives); "I have more than one" for everything else. A used-up consumable keeps its place and goes on the **shopping list** (cart on the Stash tab), where Bought puts it back in stock.
+- **Add tab**: general ways to add first (marked coming soon), Tim Holtz under Brand imports.
+- **Storage**: one guided Add storage flow (room or space › furniture, or a container on its own › what's inside), with suggestions at each step. Each room or space has a colour that everything inside shares, and every place has an icon picked from its name (changeable). Room summaries and a one-time hint explain the levels.
+
+Still to come from this round's feedback: **Tim Holtz website import** (sign in to the Tim Holtz site inside the app and import the inventory; we'll look at the inventory page together when building it). **Inbox import** is in iteration 4, Outlook and Hotmail first.
+
 ## Iteration 2: Putting away without the chore feeling
 
 - Break the backlog into **small daily batches, one category at a time**.

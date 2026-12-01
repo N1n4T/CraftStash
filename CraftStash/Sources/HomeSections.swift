@@ -110,12 +110,17 @@ struct TodaysPicksSection: View {
     }
 
     private func refreshIfNeeded() {
-        // New day, or a pick was deleted or used up: choose again with today's seed.
-        let stillValid = picks.count == min(Self.count, items.count) && picks.allSatisfy { $0.quantity > 0 }
-        if pickedDay != Self.today || !stillValid {
-            // Swift's hashValue changes every launch, so build the seed from the date's characters.
-            choose(seed: Self.today.utf8.reduce(1469598103934665603) { ($0 ^ UInt64($1)) &* 1099511628211 })
+        guard pickedDay == Self.today else {
+            choose(seed: Daily.seed("picks"))
+            return
         }
+        // Same day, but a pick was deleted or used up: swap just that one.
+        let keep = picks.filter { $0.quantity > 0 }
+        let wanted = min(Self.count, items.filter { $0.quantity > 0 }.count)
+        guard keep.count < wanted else { return }
+        let others = items.filter { item in !keep.contains { $0 === item } }
+        let extra = TodaysPicks.choose(from: others, count: wanted - keep.count, seed: Daily.seed("picks", offset: keep.count))
+        pickedKeys = (keep + extra).map(\.matchKey).joined(separator: "\n")
     }
 
     private func choose(seed: UInt64) {

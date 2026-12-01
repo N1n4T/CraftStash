@@ -1,20 +1,18 @@
 import SwiftUI
 import SwiftData
 
-/// Storage tab: rooms at the top level; drill in to furniture, sections and containers.
+/// Storage tab: rooms and spaces at the top level; drill in to furniture, sections and containers.
 struct StorageView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \StorageLocation.name) private var allLocations: [StorageLocation]
 
-    @State private var addingRoom = false
-    @State private var newRoomName = ""
+    @State private var addingStorage = false
     @State private var pendingDelete: StorageLocation?
+    @AppStorage("storage.levelsHintSeen") private var hintSeen = false
 
     private var rooms: [StorageLocation] {
         allLocations.filter { $0.parent == nil }.sorted(by: StorageLocation.displayOrder)
     }
-
-    private static let suggestedRooms = ["Craft room", "Loft", "Garage", "Cupboard"]
 
     var body: some View {
         NavigationStack {
@@ -23,21 +21,38 @@ struct StorageView: View {
                     ContentUnavailableView {
                         Label("Set up your storage", systemImage: "archivebox")
                     } description: {
-                        Text("Start with the rooms where you keep supplies. You can add furniture and containers to each room whenever you like.")
-                    } actions: {
-                        ForEach(Self.suggestedRooms, id: \.self) { name in
-                            Button("Add \(name.lowercased())") { addRoom(named: name) }
+                        VStack(spacing: 12) {
+                            Text("Start with the room or space where you keep supplies, then add its furniture and boxes.")
+                            StorageLevelsHint()
                         }
-                        Button("Add another room…") { addingRoom = true }
+                    } actions: {
+                        Button("Add a room or space") { addingStorage = true }
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
                     List {
-                        ForEach(rooms) { room in
-                            NavigationLink(value: room) { LocationRow(location: room) }
+                        if !hintSeen {
+                            Section {
+                                HStack(alignment: .top) {
+                                    StorageLevelsHint()
+                                    Spacer()
+                                    Button {
+                                        hintSeen = true
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Hide this tip")
+                                }
+                            }
                         }
-                        .onDelete { offsets in
-                            if let index = offsets.first { pendingDelete = rooms[index] }
+                        Section("Rooms and spaces") {
+                            ForEach(rooms) { room in
+                                NavigationLink(value: room) { LocationRow(location: room, showsSummary: true) }
+                            }
+                            .onDelete { offsets in
+                                if let index = offsets.first { pendingDelete = rooms[index] }
+                            }
                         }
                     }
                 }
@@ -46,46 +61,39 @@ struct StorageView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        addingRoom = true
+                        addingStorage = true
                     } label: {
-                        Label("Add room", systemImage: "plus")
+                        Label("Add storage", systemImage: "plus")
                     }
                 }
             }
-            .alert("New room", isPresented: $addingRoom) {
-                TextField("e.g. Craft room", text: $newRoomName)
-                Button("Add") {
-                    addRoom(named: newRoomName)
-                    newRoomName = ""
-                }
-                Button("Cancel", role: .cancel) { newRoomName = "" }
-            }
+            .sheet(isPresented: $addingStorage) { AddStorageFlow() }
+            .task { StorageSetup.colourUncolouredRooms(in: context) }
             .confirmStorageDelete($pendingDelete)
             .navigationDestination(for: StorageLocation.self) { LocationDetailView(location: $0) }
             .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
         }
     }
-
-    private func addRoom(named name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
-        context.insert(StorageLocation(name: trimmed, kind: "room"))
-        try? context.save()
-    }
 }
 
 struct LocationRow: View {
     let location: StorageLocation
+    var showsSummary = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: location.symbol)
-                .foregroundStyle(.tint)
-                .frame(width: 28)
-            Text(location.name)
+            PlaceIcon(place: location, size: showsSummary ? 40 : 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(location.name)
+                if showsSummary {
+                    Text(location.summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Spacer()
             let count = location.itemCount
-            if count > 0 {
+            if count > 0 && !showsSummary {
                 Text("\(count)")
                     .foregroundStyle(.secondary)
             }
@@ -101,6 +109,7 @@ struct LocationDetailView: View {
     @State private var showingBuilder = false
     @State private var showingPutAway = false
     @State private var renaming = false
+    @State private var styling = false
     @State private var pendingDelete: StorageLocation?
 
     private var children: [StorageLocation] {
@@ -113,14 +122,34 @@ struct LocationDetailView: View {
 
     var body: some View {
         List {
-            if location.parent != nil {
-                Section {
-                    LabeledContent("Path", value: location.path)
+            Section {
+                HStack(spacing: 14) {
+                    Button {
+                        styling = true
+                    } label: {
+                        PlaceIcon(place: location, size: 56)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Change icon\(location.isRoom ? " and colour" : "")")
+                    VStack(alignment: .leading, spacing: 3) {
+                        if location.isRoom {
+                            Text(location.summary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(location.path)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("Tap the icon to change it")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
             }
 
             if !children.isEmpty {
-                Section(location.kind == "room" ? "Furniture" : "Inside") {
+                Section(location.isRoom ? "In this room or space" : "Inside") {
                     ForEach(children) { child in
                         NavigationLink(value: child) { LocationRow(location: child) }
                     }
@@ -162,13 +191,18 @@ struct LocationDetailView: View {
                     Button {
                         showingBuilder = true
                     } label: {
-                        Label(location.kind == "room" ? "Add furniture" : "Add storage inside",
+                        Label(location.isRoom ? "Add furniture or containers" : "Add storage inside",
                               systemImage: "plus.square.on.square")
                     }
                     Button {
                         renaming = true
                     } label: {
                         Label("Rename", systemImage: "pencil")
+                    }
+                    Button {
+                        styling = true
+                    } label: {
+                        Label(location.isRoom ? "Change icon and colour" : "Change icon", systemImage: "paintpalette")
                     }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
@@ -181,7 +215,14 @@ struct LocationDetailView: View {
             Button("Done") { try? context.save() }
         }
         .sheet(isPresented: $showingBuilder) {
-            StorageBuilderView(parent: location)
+            if location.isRoom {
+                AddStorageFlow(startRoom: location)
+            } else {
+                StorageBuilderView(parent: location)
+            }
+        }
+        .sheet(isPresented: $styling) {
+            PlaceStyleEditor(place: location)
         }
         .sheet(isPresented: $showingPutAway) {
             PutAwayView(location: location)
@@ -193,15 +234,6 @@ extension StorageLocation {
     /// Order places naturally: "Box 2" before "Box 10".
     static func displayOrder(_ a: StorageLocation, _ b: StorageLocation) -> Bool {
         a.name.localizedStandardCompare(b.name) == .orderedAscending
-    }
-
-    var symbol: String {
-        switch kind {
-        case "room": return "house"
-        case "furniture": return "archivebox"
-        case "section": return "square.stack"
-        default: return "shippingbox"
-        }
     }
 
     /// This place's part of a label code: initials plus number, e.g. "Craft room" → "CR", "Box 3" → "B3".

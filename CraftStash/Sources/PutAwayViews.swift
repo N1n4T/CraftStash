@@ -167,22 +167,17 @@ struct MoveItemView: View {
     }
 }
 
-/// Pick any place from a searchable list of full paths, and create new
-/// storage on the spot: a room (then its furniture), or more storage inside
-/// any existing place.
+/// Pick any place from a searchable list of full paths. New storage is added through
+/// the same guided flow as the Storage tab: room or space first, then what's in it.
 struct LocationPickerView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
     @Query private var locations: [StorageLocation]
     @State private var searchText = ""
-    @State private var addingRoom = false
-    @State private var newRoomName = ""
-    /// Opens the furniture/storage builder inside this place.
+    @State private var addingStorage = false
+    /// Add more storage inside this place.
     @State private var buildingInside: StorageLocation?
 
     let onPick: (StorageLocation) -> Void
-
-    private static let suggestedRooms = ["Craft room", "Loft", "Garage", "Cupboard"]
 
     private var matches: [StorageLocation] {
         let words = searchText.lowercased().split(separator: " ").map(String.init)
@@ -200,24 +195,24 @@ struct LocationPickerView: View {
                 ContentUnavailableView {
                     Label("Where will it go?", systemImage: "archivebox")
                 } description: {
-                    Text("Start with the room. You'll add the furniture and boxes next.")
-                } actions: {
-                    ForEach(Self.suggestedRooms, id: \.self) { name in
-                        Button("Add \(name.lowercased())") { createRoom(named: name) }
+                    VStack(spacing: 12) {
+                        Text("Start with the room or space, then its furniture and boxes.")
+                        StorageLevelsHint()
                     }
-                    Button("Add another room…") { addingRoom = true }
+                } actions: {
+                    Button("Add storage") { addingStorage = true }
                         .buttonStyle(.borderedProminent)
                 }
             } else {
                 List {
                     Section {
                         Button {
-                            addingRoom = true
+                            addingStorage = true
                         } label: {
-                            Label("Add a room", systemImage: "plus")
+                            Label("Add storage", systemImage: "plus")
                         }
                     } footer: {
-                        Text("Or tap + next to any place to add furniture, shelves or boxes inside it.")
+                        Text("Or tap + next to a place to add more inside it.")
                     }
                     Section {
                         ForEach(matches) { place in
@@ -226,10 +221,10 @@ struct LocationPickerView: View {
                                     onPick(place)
                                     dismiss()
                                 } label: {
-                                    Text(place.path)
+                                    PlaceLabel(place: place)
                                         .foregroundStyle(.primary)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)
 
@@ -245,34 +240,17 @@ struct LocationPickerView: View {
                         }
                     }
                 }
-                .searchable(text: $searchText, prompt: "Place or code")
+                .searchable(text: $searchText, prompt: "Place")
             }
         }
         .navigationTitle("Choose a place")
-        .alert("New room", isPresented: $addingRoom) {
-            TextField("e.g. Craft room", text: $newRoomName)
-            Button("Add") {
-                createRoom(named: newRoomName)
-                newRoomName = ""
-            }
-            Button("Cancel", role: .cancel) { newRoomName = "" }
-        }
+        .sheet(isPresented: $addingStorage) { AddStorageFlow() }
         .sheet(item: $buildingInside) { place in
-            StorageBuilderView(parent: place)
-        }
-    }
-
-    /// Creates the room, then opens the furniture builder for it.
-    private func createRoom(named name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
-        let room = StorageLocation(name: trimmed, kind: "room")
-        context.insert(room)
-        try? context.save()
-        Task {
-            // Let the alert finish closing before the builder opens.
-            try? await Task.sleep(for: .milliseconds(350))
-            buildingInside = room
+            if place.isRoom {
+                AddStorageFlow(startRoom: place)
+            } else {
+                StorageBuilderView(parent: place)
+            }
         }
     }
 }

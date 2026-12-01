@@ -6,6 +6,7 @@ struct StashView: View {
     @Query(sort: \Item.name) private var items: [Item]
     @State private var searchText = ""
     @State private var showingImport = false
+    @State private var showingShoppingList = false
     var goToStorage: () -> Void = {}
 
     private var results: [Item] { ItemSearch.filter(items, text: searchText) }
@@ -39,7 +40,11 @@ struct StashView: View {
                 }
             }
             .navigationTitle("Stash")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { ShoppingListButton(showing: $showingShoppingList) }
+            }
             .sheet(isPresented: $showingImport) { TimHoltzImportView() }
+            .sheet(isPresented: $showingShoppingList) { ShoppingListView() }
             .searchable(text: $searchText, prompt: "Name, code, brand or theme")
             .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
             .navigationDestination(for: CategoryDef.self) { category in

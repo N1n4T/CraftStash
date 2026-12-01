@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Add tab. This first slice has the Tim Holtz import; Google Lens and typed
-/// search come in the next slice.
+/// Add tab. General ways to add come first (most are on the way; see the roadmap),
+/// then imports for particular brands.
 struct AddView: View {
     @State private var showingImport = false
 
@@ -11,21 +11,41 @@ struct AddView: View {
         NavigationStack {
             List {
                 Section {
+                    ComingSoonRow(title: "Photograph a pile",
+                                  detail: "Snap several supplies at once; the app identifies each one.",
+                                  symbol: "camera.viewfinder")
+                    ComingSoonRow(title: "Import from your inbox",
+                                  detail: "Finds your past order confirmations. Outlook and Hotmail first.",
+                                  symbol: "tray.and.arrow.down")
+                    ComingSoonRow(title: "Search by name",
+                                  detail: "Type a product name and pick it from the results.",
+                                  symbol: "magnifyingglass")
+                    ComingSoonRow(title: "Add a whole container",
+                                  detail: "Everything in one drawer or box in one go.",
+                                  symbol: "square.stack.3d.up")
+                } header: {
+                    Text("Add supplies")
+                }
+
+                Section {
                     Button {
                         showingImport = true
                     } label: {
-                        Label("Import Tim Holtz inventory", systemImage: "envelope.open")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tim Holtz")
+                                Text("Import your Tim Holtz product inventory")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "envelope.open")
+                        }
                     }
+                } header: {
+                    Text("Brand imports")
                 } footer: {
-                    Text("Pick the .eml file you downloaded from outlook.com.")
-                }
-                Section("Coming next") {
-                    Label("Search with Google Lens", systemImage: "camera.viewfinder")
-                        .foregroundStyle(.secondary)
-                    Label("Typed search", systemImage: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                    Label("Bulk add a container", systemImage: "square.stack.3d.up")
-                        .foregroundStyle(.secondary)
+                    Text("For now this reads the inventory email you saved from outlook.com. Signing in to the Tim Holtz website to import directly is coming.")
                 }
             }
             .navigationTitle("Add")
@@ -33,6 +53,34 @@ struct AddView: View {
                 TimHoltzImportView()
             }
         }
+    }
+}
+
+/// A way of adding that isn't built yet, shown so you know it's coming.
+private struct ComingSoonRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(title)
+                    Text("Coming soon")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.quaternary, in: Capsule())
+                }
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .foregroundStyle(.secondary)
     }
 }
 

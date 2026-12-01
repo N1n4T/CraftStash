@@ -50,18 +50,27 @@ struct StorageBuilderView: View {
     @Environment(\.dismiss) private var dismiss
 
     let parent: StorageLocation
+    /// Shown as a step inside the "Add storage" flow (no sheet of its own).
+    var embedded = false
+    /// Called after creating, instead of closing the sheet.
+    var onCreated: (() -> Void)?
 
-    @State private var furnitureType: FurnitureType = .cubeUnit
+    @State private var furnitureType: FurnitureType
     /// Your own name for the furniture; empty means use the suggestion.
-    @State private var customName = ""
+    @State private var customName: String
     @State private var groups: [StorageGroupSpec]
 
-    private static let words = ["Shelf", "Drawer", "Box", "Tier", "Row", "Basket", "Crate", "Bin", "Binder", "Pocket"]
+    private static let words = ["Shelf", "Drawer", "Box", "Tier", "Row", "Basket", "Crate", "Bin", "Binder", "Folder", "Pocket"]
 
-    init(parent: StorageLocation) {
+    init(parent: StorageLocation, furniture: FurnitureType = .cubeUnit, customName: String = "",
+         embedded: Bool = false, onCreated: (() -> Void)? = nil) {
         self.parent = parent
+        self.embedded = embedded
+        self.onCreated = onCreated
+        _furnitureType = State(initialValue: furniture)
+        _customName = State(initialValue: customName)
         _groups = State(initialValue: parent.kind == "room"
-                        ? FurnitureType.cubeUnit.defaultGroups
+                        ? furniture.defaultGroups
                         : [StorageGroupSpec(word: "Box", count: 4)])
     }
 
@@ -103,8 +112,29 @@ struct StorageBuilderView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            form
+        } else {
+            NavigationStack {
+                form
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
+                    }
+            }
+        }
+    }
+
+    private var form: some View {
             Form {
+                if embedded {
+                    Section {
+                        StorageTrail(names: [parent.name, furnitureName])
+                    } header: {
+                        StepHeader(step: 3, title: "What's inside?")
+                    }
+                }
                 if addingFurniture {
                     Section {
                         Picker("Type", selection: $furnitureType) {
@@ -151,21 +181,17 @@ struct StorageBuilderView: View {
                     Text(summary)
                 }
             }
-            .navigationTitle(addingFurniture ? "Add furniture" : "Add inside \(parent.name)")
+            .navigationTitle(addingFurniture ? "What's inside?" : "Add inside \(parent.name)")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: furnitureType) { _, newType in
                 groups = newType.defaultGroups
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { create() }
                         .disabled(placeCount == 0)
                 }
             }
-        }
     }
 
     private func create() {
@@ -195,7 +221,7 @@ struct StorageBuilderView: View {
             }
         }
         try? context.save()
-        dismiss()
+        if let onCreated { onCreated() } else { dismiss() }
     }
 
     /// Insert first, then attach to the parent, so SwiftData links them in the same context.

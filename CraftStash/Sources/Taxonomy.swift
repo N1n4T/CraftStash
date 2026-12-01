@@ -38,6 +38,12 @@ enum Taxonomy {
                     types: ["Boxes", "Binders", "Racks"]),
     ]
 
+    /// Categories whose items get used up, so quantity matters (and the shopping list).
+    static let consumableCategories: Set<String> = [
+        "Inks", "Paints and colour", "Mediums and texture", "Paper and cardstock",
+        "Ephemera and stickers", "Embellishments", "Adhesives",
+    ]
+
     /// Colour families for filtering; the maker's own colour name is kept as well.
     static let colourFamilies = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink",
                                  "Brown", "Neutral", "Black", "White", "Metallic", "Multi"]
