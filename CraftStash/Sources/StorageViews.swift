@@ -82,12 +82,7 @@ struct LocationRow: View {
             Image(systemName: location.symbol)
                 .foregroundStyle(.tint)
                 .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(location.name)
-                Text(location.code)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-            }
+            Text(location.name)
             Spacer()
             let count = location.itemCount
             if count > 0 {
@@ -118,11 +113,8 @@ struct LocationDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                LabeledContent("Label code") {
-                    Text(location.code).font(.body.monospaced())
-                }
-                if location.parent != nil {
+            if location.parent != nil {
+                Section {
                     LabeledContent("Path", value: location.path)
                 }
             }

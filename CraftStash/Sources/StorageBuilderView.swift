@@ -114,7 +114,6 @@ struct StorageBuilderView: View {
                             TextField("Name", text: $customName, prompt: Text(suggestedName))
                                 .multilineTextAlignment(.trailing)
                         }
-                        LabeledContent("Label code", value: StorageLocation.codePart(for: furnitureName, number: nil))
                     } header: {
                         Text("Furniture")
                     } footer: {

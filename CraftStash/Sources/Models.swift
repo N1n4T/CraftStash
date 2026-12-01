@@ -27,6 +27,16 @@ final class Item {
     @Relationship(deleteRule: .cascade, inverse: \StockLine.item)
     var stockLines: [StockLine] = []
 
+    /// When you last opened this item. Today's picks favour things you haven't looked at in a while.
+    var lastSeenAt: Date?
+
+    /// Items you linked from this one ("goes well together"). A link is two-way:
+    /// use `companions` to read both directions, and `link(_:)` / `unlink(_:)` to change it.
+    @Relationship(inverse: \Item.linkedFrom)
+    var goesWith: [Item] = []
+    /// The other side of `goesWith`: items that linked to this one.
+    var linkedFrom: [Item] = []
+
     init(
         name: String,
         brand: String,
@@ -64,6 +74,28 @@ final class Item {
 
     static func makeMatchKey(code: String, name: String) -> String {
         code.lowercased() + "|" + name.lowercased()
+    }
+
+    /// Everything this item goes well with, whichever side made the link.
+    var companions: [Item] {
+        var seen = Set<PersistentIdentifier>()
+        return (goesWith + linkedFrom)
+            .filter { $0 !== self && seen.insert($0.persistentModelID).inserted }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func isLinked(to other: Item) -> Bool {
+        goesWith.contains { $0 === other } || linkedFrom.contains { $0 === other }
+    }
+
+    func link(_ other: Item) {
+        guard other !== self, !isLinked(to: other) else { return }
+        goesWith.append(other)
+    }
+
+    func unlink(_ other: Item) {
+        goesWith.removeAll { $0 === other }
+        other.goesWith.removeAll { $0 === self }
     }
 }
 
