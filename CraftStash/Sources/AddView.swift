@@ -181,7 +181,7 @@ struct TimHoltzImportView: View {
                     ContentUnavailableView {
                         Label("Imported \(importedCount) items", systemImage: "checkmark.circle")
                     } description: {
-                        Text("They're in your stash, and on Needs a location in the To do tab, ready to put away.")
+                        Text("They're in your stash, waiting for you on the Put away tab.")
                     } actions: {
                         Button("Done") { dismiss() }
                             .buttonStyle(.borderedProminent)

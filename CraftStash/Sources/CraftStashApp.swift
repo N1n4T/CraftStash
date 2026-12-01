@@ -35,7 +35,7 @@ struct RootView: View {
                 .tabItem { Label("Storage", systemImage: "archivebox") }
                 .tag(AppTab.storage)
             ToDoView()
-                .tabItem { Label("To do", systemImage: "checklist") }
+                .tabItem { Label("Put away", systemImage: "tray.and.arrow.down") }
                 .tag(AppTab.todo)
         }
         // Items imported before colours were filled in get theirs now. Only fills gaps.

@@ -54,7 +54,7 @@ struct ToDoView: View {
                     }
                 }
             }
-            .navigationTitle("To do")
+            .navigationTitle("Put away")
             .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
             .sheet(item: $groupToPutAway) { group in
                 GroupPutAwayView(group: group) { chosen, place in
