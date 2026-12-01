@@ -106,7 +106,7 @@ struct StorageBuilderView: View {
         NavigationStack {
             Form {
                 if addingFurniture {
-                    Section("Furniture") {
+                    Section {
                         Picker("Type", selection: $furnitureType) {
                             ForEach(FurnitureType.allCases) { Text($0.rawValue).tag($0) }
                         }
@@ -115,6 +115,8 @@ struct StorageBuilderView: View {
                                 .multilineTextAlignment(.trailing)
                         }
                         LabeledContent("Label code", value: StorageLocation.codePart(for: furnitureName, number: nil))
+                    } header: {
+                        Text("Furniture")
                     } footer: {
                         Text("Call it anything, e.g. Ink trolley or Big blue unit. Leave it blank to use the suggestion.")
                     }
