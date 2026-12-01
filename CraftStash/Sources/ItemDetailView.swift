@@ -28,12 +28,8 @@ struct ItemDetailView: View {
                         .foregroundStyle(.orange)
                 } else {
                     ForEach(item.stockLines) { line in
-                        LabeledContent {
+                        LabeledContent(line.location?.path ?? "Unknown place") {
                             Text("× \(line.quantity)")
-                        } label: {
-                            Text(line.location?.path ?? "Unknown place")
-                            Text(line.location?.code ?? "")
-                                .font(.caption.monospaced())
                         }
                     }
                 }
@@ -44,6 +40,8 @@ struct ItemDetailView: View {
                           systemImage: "arrow.right.square")
                 }
             }
+
+            GoesWithSection(item: item)
 
             Section("Details") {
                 if item.needsDetails {
@@ -85,6 +83,7 @@ struct ItemDetailView: View {
         }
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { item.lastSeenAt = Date() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { editing = true }

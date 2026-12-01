@@ -33,7 +33,7 @@ struct StashView: View {
                         .buttonStyle(.bordered)
                     }
                 } else if searchText.isEmpty {
-                    CategoryTiles(items: items)
+                    StashHome(items: items)
                 } else {
                     ItemResults(items: results)
                 }
@@ -64,7 +64,8 @@ enum ItemSearch {
     }
 }
 
-struct CategoryTiles: View {
+/// Category tiles with counts, shown under the home sections.
+struct CategoryGrid: View {
     let items: [Item]
 
     private var counts: [String: Int] {
@@ -77,7 +78,7 @@ struct CategoryTiles: View {
         // Categories with items first; empty ones at the end.
         let ordered = Taxonomy.categories.filter { (counts[$0.name] ?? 0) > 0 }
             + Taxonomy.categories.filter { (counts[$0.name] ?? 0) == 0 }
-        ScrollView {
+        Group {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                 ForEach(ordered) { category in
                     let count = counts[category.name] ?? 0
@@ -101,23 +102,94 @@ struct CategoryTiles: View {
                     .opacity(count == 0 ? 0.5 : 1)
                 }
             }
-            .padding()
+            .padding(.horizontal)
         }
     }
 }
 
-/// Items in one category, with a filter by type and the same search.
+/// How a category's items are grouped when you browse it.
+enum BrowseGrouping: String, CaseIterable, Identifiable {
+    case colour, theme, brandLine, type, none
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .colour: "Colour"
+        case .theme: "Theme"
+        case .brandLine: "Brand and range"
+        case .type: "Type"
+        case .none: "No grouping"
+        }
+    }
+
+    /// A sensible starting point for each category; you can change it and it's remembered.
+    static func defaultFor(_ category: String) -> BrowseGrouping {
+        switch category {
+        case "Inks", "Paints and colour": .colour
+        case "Stamps", "Stencils and masks", "Dies and embossing", "Paper and cardstock", "Ephemera and stickers": .theme
+        default: .type
+        }
+    }
+
+    func groups(_ items: [Item], category: CategoryDef) -> [BrowseGroup] {
+        switch self {
+        case .colour:
+            let notSet = "Colour not set"
+            let byKey = Dictionary(grouping: items) { $0.colourFamily ?? notSet }
+            return (Taxonomy.colourFamilies + [notSet]).compactMap { key in
+                byKey[key].map { BrowseGroup(title: key, items: $0) }
+            }
+        case .theme:
+            let noTheme = "No theme yet"
+            var byTheme: [String: [Item]] = [:]
+            for item in items {
+                // An item with two themes appears under both.
+                for theme in item.themes.isEmpty ? [noTheme] : item.themes {
+                    byTheme[theme, default: []].append(item)
+                }
+            }
+            let themes = byTheme.keys.filter { $0 != noTheme }.sorted()
+            return (themes + [noTheme]).compactMap { key in
+                byTheme[key].map { BrowseGroup(title: key, items: $0) }
+            }
+        case .brandLine:
+            let byKey = Dictionary(grouping: items) { item in
+                [item.brand, item.productLine].filter { !$0.isEmpty }.joined(separator: " · ")
+            }
+            return byKey.keys.sorted().map { BrowseGroup(title: $0.isEmpty ? "Brand not set" : $0, items: byKey[$0]!) }
+        case .type:
+            let byKey = Dictionary(grouping: items, by: \.typeName)
+            let order = category.types + byKey.keys.filter { !category.types.contains($0) }.sorted()
+            return order.compactMap { key in byKey[key].map { BrowseGroup(title: key, items: $0) } }
+        case .none:
+            return items.isEmpty ? [] : [BrowseGroup(title: "", items: items)]
+        }
+    }
+}
+
+struct BrowseGroup: Identifiable {
+    let title: String
+    let items: [Item]
+    var id: String { title }
+}
+
+/// Items in one category, grouped the way that suits it, with a filter by type and the same search.
 struct CategoryResultsView: View {
     let category: CategoryDef
     @Query private var items: [Item]
     @State private var searchText = ""
     @State private var selectedType: String?
+    @AppStorage private var groupingRaw: String
 
     init(category: CategoryDef) {
         self.category = category
         let name = category.name
         _items = Query(filter: #Predicate<Item> { $0.category == name }, sort: \Item.name)
+        _groupingRaw = AppStorage(wrappedValue: BrowseGrouping.defaultFor(name).rawValue,
+                                  "browse.groupBy.\(name)")
     }
+
+    private var grouping: BrowseGrouping { BrowseGrouping(rawValue: groupingRaw) ?? .defaultFor(category.name) }
 
     private var filtered: [Item] {
         let byType = selectedType.map { type in items.filter { $0.typeName == type } } ?? items
@@ -125,9 +197,22 @@ struct CategoryResultsView: View {
     }
 
     var body: some View {
-        ItemResults(items: filtered)
+        GroupedItemResults(groups: grouping.groups(filtered, category: category))
             .navigationTitle(category.name)
             .searchable(text: $searchText, prompt: "Search \(category.name.lowercased())")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Group by", selection: $groupingRaw) {
+                            ForEach(BrowseGrouping.allCases) { option in
+                                Text(option.title).tag(option.rawValue)
+                            }
+                        }
+                    } label: {
+                        Label("Group by", systemImage: "rectangle.3.group")
+                    }
+                }
+            }
             .safeAreaInset(edge: .top) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
@@ -193,6 +278,79 @@ struct ItemResults: View {
                 }
             }
         }
+    }
+}
+
+/// Like ItemResults, but with a heading for each group.
+struct GroupedItemResults: View {
+    let groups: [BrowseGroup]
+    @AppStorage("showAsGrid") private var showAsGrid = true
+
+    var body: some View {
+        Group {
+            if groups.isEmpty {
+                ContentUnavailableView.search
+            } else if showAsGrid {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)],
+                              spacing: 16, pinnedViews: .sectionHeaders) {
+                        ForEach(groups) { group in
+                            Section {
+                                ForEach(group.items) { item in
+                                    NavigationLink(value: item) { ItemTile(item: item) }
+                                        .buttonStyle(.plain)
+                                }
+                            } header: {
+                                if !group.title.isEmpty {
+                                    GroupHeader(group: group)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom)
+                }
+            } else {
+                List {
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.items) { item in
+                                NavigationLink(value: item) { ItemRow(item: item) }
+                            }
+                        } header: {
+                            if !group.title.isEmpty {
+                                Text("\(group.title) · \(group.items.count)")
+                            }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showAsGrid.toggle()
+                } label: {
+                    Label(showAsGrid ? "Show as rows" : "Show as grid",
+                          systemImage: showAsGrid ? "list.bullet" : "square.grid.2x2")
+                }
+            }
+        }
+    }
+}
+
+private struct GroupHeader: View {
+    let group: BrowseGroup
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(group.title).font(.headline)
+            Text("\(group.items.count)").font(.subheadline).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.vertical, 6)
+        .background(.background)
     }
 }
 

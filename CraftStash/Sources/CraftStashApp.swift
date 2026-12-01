@@ -17,6 +17,7 @@ enum AppTab: Hashable {
 }
 
 struct RootView: View {
+    @Environment(\.modelContext) private var context
     @State private var tab: AppTab = .stash
 
     var body: some View {
@@ -34,5 +35,7 @@ struct RootView: View {
                 .tabItem { Label("To do", systemImage: "checklist") }
                 .tag(AppTab.todo)
         }
+        // Items imported before colours were filled in get theirs now. Only fills gaps.
+        .task { ColourGuesser.fillMissing(in: context) }
     }
 }

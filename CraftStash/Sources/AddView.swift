@@ -250,7 +250,7 @@ struct TimHoltzImportView: View {
 
     private func makeItem(from p: ImportedProduct) -> Item {
         let mapped = TimHoltzMapping.map(brand: p.brand, line: p.line)
-        return Item(
+        let item = Item(
             name: p.name,
             brand: mapped.brand,
             productLine: mapped.productLine,
@@ -263,5 +263,7 @@ struct TimHoltzImportView: View {
             source: "Tim Holtz import",
             needsDetails: mapped.needsReview || p.code.isEmpty || p.code == "0"
         )
+        ColourGuesser.fill(item)
+        return item
     }
 }

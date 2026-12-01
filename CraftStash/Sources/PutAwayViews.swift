@@ -226,14 +226,9 @@ struct LocationPickerView: View {
                                     onPick(place)
                                     dismiss()
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(place.path)
-                                            .foregroundStyle(.primary)
-                                        Text(place.code)
-                                            .font(.caption.monospaced())
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(place.path)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)
