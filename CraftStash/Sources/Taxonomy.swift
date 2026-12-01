@@ -137,6 +137,7 @@ enum ThemeSuggester {
         ("Winter", ["winter", "snow", "frost", "icy", "frozen"]),
         ("Holiday", ["holiday"]),
         ("Halloween", ["halloween", "spooky", "boo", "fright", "haunted", "witch", "bat", "skull", "creepy"]),
+        ("Autumn", ["autumn", "fall", "acorn", "harvest", "maple", "thanksgiving", "pumpkin", "foliage"]),
         ("Botanical", ["botanical", "floral", "flower", "garden", "bloom", "leaf", "leaves", "fern", "rose", "petal"]),
         ("Birds and nature", ["bird", "nature", "woodland", "feather", "butterfly", "bee"]),
         ("Steampunk", ["steampunk", "gear", "cog", "clockwork", "mechanical"]),

@@ -39,6 +39,9 @@ struct RootView: View {
                 .tag(AppTab.todo)
         }
         // Items imported before colours were filled in get theirs now. Only fills gaps.
-        .task { ColourGuesser.fillMissing(in: context) }
+        .task {
+            ColourGuesser.fillMissing(in: context)
+            ThemeBackfill.addNewThemes(in: context)
+        }
     }
 }

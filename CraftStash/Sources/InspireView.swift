@@ -78,16 +78,42 @@ private struct FindIdeasButton: View {
 struct ChallengeSection: View {
     let items: [Item]
     @Binding var webPage: WebPage?
-    @AppStorage("todaysPicks.keys") private var pickedKeys = ""
+    @AppStorage(PicksStore.keys) private var pickedKeys = ""
+    @AppStorage(PicksStore.mode) private var mode = "theme"
 
+    /// (verb, thing): "Make" + "tag" → "Make a Christmas tag".
     private static let makes = [
-        ("tag", "Make a tag"),
-        ("card", "Make a card"),
-        ("art journal page", "Fill an art journal page"),
-        ("artist trading card", "Make an artist trading card"),
-        ("mini canvas", "Decorate a mini canvas"),
-        ("bookmark", "Make a bookmark"),
+        ("Make", "tag"), ("Make", "card"), ("Fill", "art journal page"),
+        ("Make", "artist trading card"), ("Decorate", "mini canvas"), ("Make", "bookmark"),
     ]
+
+    /// How a theme reads in front of the thing you make.
+    private static func adjective(for theme: String) -> String {
+        switch theme {
+        case "Winter": "wintry"
+        case "Autumn": "autumn"
+        case "Love": "Valentine's"
+        case "Easter and spring": "spring"
+        case "Botanical": "botanical"
+        case "Birds and nature": "nature"
+        case "Birthday": "birthday"
+        case "Holiday": "holiday"
+        case "Vintage": "vintage"
+        case "Steampunk": "steampunk"
+        case "Lettering": "lettering"
+        default: theme // Christmas, Halloween
+        }
+    }
+
+    private func title(verb: String, thing: String, count: Int) -> String {
+        var words = thing
+        if mode != "wildcard", let theme = DailyTheme.choose(from: items) {
+            words = "\(Self.adjective(for: theme.name)) \(thing)"
+        }
+        let article = "aeiou".contains(words.lowercased().first ?? "x") ? "an" : "a"
+        let things = count == 1 ? "this" : "these \(count) things"
+        return "\(verb) \(article) \(words) using \(things)"
+    }
 
     private var picks: [Item] {
         let byKey = Dictionary(items.map { ($0.matchKey, $0) }, uniquingKeysWith: { a, _ in a })
@@ -101,7 +127,7 @@ struct ChallengeSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HomeSectionHeader(title: "Today's challenge", subtitle: "Small, quick, no pressure")
             InspireCard {
-                Text("\(make.1) using these \(use.count == 1 ? "" : "\(use.count) ")things")
+                Text(title(verb: make.0, thing: make.1, count: use.count))
                     .font(.title3.bold())
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(use) { item in
@@ -119,7 +145,7 @@ struct ChallengeSection: View {
                 Text("Add anything else you like. Shuffle Today's picks for a different set.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                FindIdeasButton(query: "\(make.0) ideas mixed media", page: $webPage)
+                FindIdeasButton(query: "\(mode == "wildcard" ? "" : (DailyTheme.choose(from: items)?.name ?? "") + " ")\(make.1) ideas", page: $webPage)
             }
         }
     }
@@ -143,9 +169,13 @@ struct ColourStorySection: View {
     ]
 
     var body: some View {
-        let story = Self.story(from: items, seed: Daily.seed("colour", offset: shuffles))
+        let theme = DailyTheme.choose(from: items)?.name
+        let story = Self.story(from: items, palette: theme.map { Seasons.palette(for: $0) },
+                               seed: Daily.seed("colour", offset: shuffles))
         VStack(alignment: .leading, spacing: 12) {
-            HomeSectionHeader(title: "Colour story", subtitle: "Three of your inks that blend well") {
+            HomeSectionHeader(title: "Colour story",
+                              subtitle: theme.map { "Three of your inks for \($0.lowercased() == "love" ? "Valentine's" : $0.lowercased())" }
+                                ?? "Three of your inks that blend well") {
                 Button {
                     shuffles += 1
                 } label: {
@@ -173,12 +203,23 @@ struct ColourStorySection: View {
         }
     }
 
-    static func story(from items: [Item], seed: UInt64) -> [Item] {
-        let inks = items.filter { $0.category == "Inks" && $0.quantity > 0 && neighbours[$0.colourFamily ?? ""] != nil }
-        let byFamily = Dictionary(grouping: inks) { $0.colourFamily! }
+    /// With a theme palette, the inks come from the theme's colours; otherwise from
+    /// a family and its neighbours.
+    static func story(from items: [Item], palette: [String]? = nil, seed: UInt64) -> [Item] {
         var rng = SeededGenerator(seed: seed)
-        guard let base = byFamily.keys.sorted().randomElement(using: &rng) else { return [] }
-        let families = [base] + (neighbours[base] ?? []).filter { byFamily[$0] != nil }.shuffled(using: &rng)
+        let inks = items.filter { $0.category == "Inks" && $0.quantity > 0 && $0.colourFamily != nil }
+        let byFamily = Dictionary(grouping: inks) { $0.colourFamily! }
+        let families: [String]
+        let base: String
+        if let palette, palette.filter({ byFamily[$0] != nil }).count >= 2 {
+            families = palette.filter { byFamily[$0] != nil }.shuffled(using: &rng)
+            base = families[0]
+        } else {
+            let usable = byFamily.keys.filter { neighbours[$0] != nil }.sorted()
+            guard let start = usable.randomElement(using: &rng) else { return [] }
+            base = start
+            families = [start] + (neighbours[start] ?? []).filter { byFamily[$0] != nil }.shuffled(using: &rng)
+        }
 
         var chosen: [Item] = []
         var colours = Set<String>()
@@ -215,11 +256,6 @@ struct ThemeOfTheDaySection: View {
     let items: [Item]
     @Binding var webPage: WebPage?
 
-    private static let toolCategories: Set<String> = ["Stamps", "Dies and embossing", "Stencils and masks",
-                                                       "Paper and cardstock", "Ephemera and stickers"]
-    /// Only themes with at least this many items, so the section is worth opening.
-    private static let minimum = 4
-
     var body: some View {
         if let (theme, themed) = Self.theme(from: items) {
             VStack(alignment: .leading, spacing: 12) {
@@ -232,18 +268,15 @@ struct ThemeOfTheDaySection: View {
         }
     }
 
+    /// Today's theme (the same one as Today's picks), its items ordered stamps, dies, stencils…
     static func theme(from items: [Item]) -> (String, [Item])? {
-        let pool = items.filter { toolCategories.contains($0.category) && $0.quantity > 0 }
-        var byTheme: [String: [Item]] = [:]
-        for item in pool { for theme in item.themes { byTheme[theme, default: []].append(item) } }
-        let eligible = byTheme.filter { $0.value.count >= minimum }.keys.sorted()
-        var rng = SeededGenerator(seed: Daily.seed("theme"))
-        guard let theme = eligible.randomElement(using: &rng) else { return nil }
-        // Mix categories: stamps, then dies, then stencils, and so on.
-        let order = ["Stamps", "Dies and embossing", "Stencils and masks", "Paper and cardstock", "Ephemera and stickers"]
-        let themed = byTheme[theme]!.shuffled(using: &rng)
+        guard let choice = DailyTheme.choose(from: items) else { return nil }
+        var rng = SeededGenerator(seed: Daily.seed("theme-items"))
+        let order = ["Stamps", "Dies and embossing", "Stencils and masks", "Paper and cardstock",
+                     "Ephemera and stickers", "Embellishments", "Structures and surfaces"]
+        let themed = choice.items.shuffled(using: &rng)
             .sorted { (order.firstIndex(of: $0.category) ?? 9) < (order.firstIndex(of: $1.category) ?? 9) }
-        return (theme, themed)
+        return (choice.name, themed)
     }
 
     static func summary(of items: [Item]) -> String {

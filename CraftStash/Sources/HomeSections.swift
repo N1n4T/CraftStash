@@ -71,15 +71,28 @@ struct ItemStrip: View {
 
 // MARK: - Today's picks
 
-/// A handful of things to play with today, favouring ones you haven't opened in a while.
-/// The picks stay the same all day (so opening one doesn't reshuffle them) until you tap Shuffle.
+/// Where today's picks are kept, shared by every screen that shows them.
+enum PicksStore {
+    static let day = "todaysPicks.v2.day"
+    static let keys = "todaysPicks.v2.keys"
+    /// "theme" (default) or "wildcard".
+    static let mode = "todaysPicks.v2.mode"
+}
+
+/// A handful of things to make with today. By default they share today's theme
+/// (seasonal most days); Wildcard mixes across the whole stash. The picks stay the same
+/// all day, so opening one doesn't reshuffle them, until you shuffle.
 struct TodaysPicksSection: View {
     let items: [Item]
     static let count = 5
 
-    @AppStorage("todaysPicks.day") private var pickedDay = ""
+    @AppStorage(PicksStore.day) private var pickedDay = ""
     /// The picks' match keys (product code + name), one per line.
-    @AppStorage("todaysPicks.keys") private var pickedKeys = ""
+    @AppStorage(PicksStore.keys) private var pickedKeys = ""
+    @AppStorage(PicksStore.mode) private var mode = "theme"
+
+    private var theme: DailyTheme.Choice? { DailyTheme.choose(from: items) }
+    private var isWildcard: Bool { mode == "wildcard" || theme == nil }
 
     private var picks: [Item] {
         let keys = pickedKeys.split(separator: "\n").map(String.init)
@@ -88,11 +101,29 @@ struct TodaysPicksSection: View {
         return keys.compactMap { byKey[$0] }
     }
 
+    private var subtitle: String {
+        guard let theme, !isWildcard else { return "A wildcard mix from your whole stash" }
+        return theme.inSeason ? "\(theme.name), for the season" : "\(theme.name), for something different"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSectionHeader(title: "Today's picks", subtitle: "A few things to start with") {
-                Button {
-                    choose(seed: UInt64.random(in: .min ... .max))
+            HomeSectionHeader(title: "Today's picks", subtitle: subtitle) {
+                Menu {
+                    if let theme {
+                        Button {
+                            mode = "theme"
+                            choose(seed: UInt64.random(in: .min ... .max))
+                        } label: {
+                            Label("New \(theme.name) picks", systemImage: "shuffle")
+                        }
+                    }
+                    Button {
+                        mode = "wildcard"
+                        choose(seed: UInt64.random(in: .min ... .max))
+                    } label: {
+                        Label("Wildcard mix", systemImage: "dice")
+                    }
                 } label: {
                     Label("Shuffle", systemImage: "shuffle")
                 }
@@ -105,12 +136,10 @@ struct TodaysPicksSection: View {
         .onChange(of: items.count) { refreshIfNeeded() }
     }
 
-    private static var today: String {
-        Date().formatted(.iso8601.year().month().day())
-    }
-
     private func refreshIfNeeded() {
-        guard pickedDay == Self.today else {
+        guard pickedDay == Daily.today else {
+            // A new day goes back to the theme.
+            mode = "theme"
             choose(seed: Daily.seed("picks"))
             return
         }
@@ -118,20 +147,26 @@ struct TodaysPicksSection: View {
         let keep = picks.filter { $0.quantity > 0 }
         let wanted = min(Self.count, items.filter { $0.quantity > 0 }.count)
         guard keep.count < wanted else { return }
-        let others = items.filter { item in !keep.contains { $0 === item } }
-        let extra = TodaysPicks.choose(from: others, count: wanted - keep.count, seed: Daily.seed("picks", offset: keep.count))
-        pickedKeys = (keep + extra).map(\.matchKey).joined(separator: "\n")
+        let fresh = chosen(seed: Daily.seed("picks", offset: keep.count))
+            .filter { item in !keep.contains { $0 === item } }
+        pickedKeys = (keep + fresh.prefix(wanted - keep.count)).map(\.matchKey).joined(separator: "\n")
+    }
+
+    private func chosen(seed: UInt64) -> [Item] {
+        if !isWildcard, let theme {
+            return ThemedPicks.choose(theme: theme, allItems: items, count: Self.count, seed: seed)
+        }
+        return TodaysPicks.choose(from: items, count: Self.count, seed: seed)
     }
 
     private func choose(seed: UInt64) {
-        let chosen = TodaysPicks.choose(from: items, count: Self.count, seed: seed)
-        pickedKeys = chosen.map(\.matchKey).joined(separator: "\n")
-        pickedDay = Self.today
+        pickedKeys = chosen(seed: seed).map(\.matchKey).joined(separator: "\n")
+        pickedDay = Daily.today
     }
 }
 
 enum TodaysPicks {
-    /// Picks from the items you've looked at least recently, one per category where possible.
+    /// Wildcard: from the items you've looked at least recently, one per category where possible.
     static func choose(from items: [Item], count: Int, seed: UInt64) -> [Item] {
         let available = items.filter { $0.quantity > 0 }
         let stalest = available.sorted { ($0.lastSeenAt ?? .distantPast) < ($1.lastSeenAt ?? .distantPast) }
