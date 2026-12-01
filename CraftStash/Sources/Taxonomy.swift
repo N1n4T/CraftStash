@@ -38,6 +38,12 @@ enum Taxonomy {
                     types: ["Boxes", "Binders", "Racks"]),
     ]
 
+    /// Categories whose items get used up, so quantity matters (and the shopping list).
+    static let consumableCategories: Set<String> = [
+        "Inks", "Paints and colour", "Mediums and texture", "Paper and cardstock",
+        "Ephemera and stickers", "Embellishments", "Adhesives",
+    ]
+
     /// Colour families for filtering; the maker's own colour name is kept as well.
     static let colourFamilies = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink",
                                  "Brown", "Neutral", "Black", "White", "Metallic", "Multi"]
@@ -131,6 +137,7 @@ enum ThemeSuggester {
         ("Winter", ["winter", "snow", "frost", "icy", "frozen"]),
         ("Holiday", ["holiday"]),
         ("Halloween", ["halloween", "spooky", "boo", "fright", "haunted", "witch", "bat", "skull", "creepy"]),
+        ("Autumn", ["autumn", "fall", "acorn", "harvest", "maple", "thanksgiving", "pumpkin", "foliage"]),
         ("Botanical", ["botanical", "floral", "flower", "garden", "bloom", "leaf", "leaves", "fern", "rose", "petal"]),
         ("Birds and nature", ["bird", "nature", "woodland", "feather", "butterfly", "bee"]),
         ("Steampunk", ["steampunk", "gear", "cog", "clockwork", "mechanical"]),

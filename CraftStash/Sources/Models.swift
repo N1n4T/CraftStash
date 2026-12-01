@@ -15,6 +15,8 @@ final class Item {
     var themes: [String]
     /// Web link to the product image. Images are never copied onto the phone.
     var imageURL: String?
+    /// A photo you took or picked when adding by hand (shown instead of the web image).
+    @Attribute(.externalStorage) var photoData: Data?
     var productPageURL: String?
     /// "Tim Holtz import", "Lens search" or "Typed search".
     var source: String
@@ -29,6 +31,10 @@ final class Item {
 
     /// When you last opened this item. Today's picks favour things you haven't looked at in a while.
     var lastSeenAt: Date?
+
+    /// On the shopping list: added automatically when a consumable is used up, or by hand.
+    var onShoppingList: Bool = false
+    var addedToShoppingListAt: Date?
 
     /// Items you linked from this one ("goes well together"). A link is two-way:
     /// use `companions` to read both directions, and `link(_:)` / `unlink(_:)` to change it.
@@ -76,6 +82,50 @@ final class Item {
         code.lowercased() + "|" + name.lowercased()
     }
 
+    /// Paper, inks, mediums and the like get used up; stamps, dies and tools don't.
+    var isConsumable: Bool { Taxonomy.consumableCategories.contains(category) }
+
+    var isUsedUp: Bool { quantity == 0 }
+
+    /// Change how many you have. Keeps where-it's-kept in step, and puts a used-up
+    /// consumable on the shopping list. A used-up item keeps one place, so you know
+    /// where its replacement goes.
+    func setQuantity(_ newValue: Int) {
+        quantity = max(0, newValue)
+        if isConsumable && quantity == 0 { addToShoppingList() }
+
+        var placed = stockLines.reduce(0) { $0 + $1.quantity }
+        let target = max(quantity, 1)
+        for line in stockLines.reversed() where placed > target {
+            let cut = min(line.quantity - 1, placed - target)
+            line.quantity -= cut
+            placed -= cut
+        }
+        // Still too many (several places, one each): drop the extra places.
+        while placed > target, stockLines.count > 1, let last = stockLines.last {
+            placed -= last.quantity
+            stockLines.removeLast()
+            last.modelContext?.delete(last)
+        }
+    }
+
+    func addToShoppingList() {
+        guard !onShoppingList else { return }
+        onShoppingList = true
+        addedToShoppingListAt = Date()
+    }
+
+    func removeFromShoppingList() {
+        onShoppingList = false
+        addedToShoppingListAt = nil
+    }
+
+    /// Bought more: back in stock and off the list.
+    func markBought(count: Int = 1) {
+        setQuantity(quantity + count)
+        removeFromShoppingList()
+    }
+
     /// Everything this item goes well with, whichever side made the link.
     var companions: [Item] {
         var seen = Set<PersistentIdentifier>()
@@ -107,6 +157,10 @@ final class StorageLocation {
     var kind: String
     var number: Int?
     var parent: StorageLocation?
+    /// Your chosen icon; nil means one is picked from the name and kind.
+    var symbolName: String?
+    /// Only used on rooms and spaces: everything inside shares this colour.
+    var colourName: String?
 
     @Relationship(deleteRule: .cascade, inverse: \StorageLocation.parent)
     var children: [StorageLocation] = []
