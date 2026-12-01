@@ -405,7 +405,9 @@ struct ItemImage: View {
         RoundedRectangle(cornerRadius: 8)
             .fill(Color.white)
             .overlay {
-                if let link = item.imageURL, let url = URL(string: link) {
+                if let data = item.photoData, let photo = UIImage(data: data) {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                } else if let link = item.imageURL, let url = URL(string: link) {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):

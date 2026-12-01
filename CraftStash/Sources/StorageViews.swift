@@ -8,7 +8,6 @@ struct StorageView: View {
 
     @State private var addingStorage = false
     @State private var pendingDelete: StorageLocation?
-    @AppStorage("storage.levelsHintSeen") private var hintSeen = false
 
     private var rooms: [StorageLocation] {
         allLocations.filter { $0.parent == nil }.sorted(by: StorageLocation.displayOrder)
@@ -21,31 +20,13 @@ struct StorageView: View {
                     ContentUnavailableView {
                         Label("Set up your storage", systemImage: "archivebox")
                     } description: {
-                        VStack(spacing: 12) {
-                            Text("Start with the room or space where you keep supplies, then add its furniture and boxes.")
-                            StorageLevelsHint()
-                        }
+                        Text("Start with the room or space where you keep supplies, then add its furniture and boxes.")
                     } actions: {
                         Button("Add a room or space") { addingStorage = true }
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
                     List {
-                        if !hintSeen {
-                            Section {
-                                HStack(alignment: .top) {
-                                    StorageLevelsHint()
-                                    Spacer()
-                                    Button {
-                                        hintSeen = true
-                                    } label: {
-                                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Hide this tip")
-                                }
-                            }
-                        }
                         Section("Rooms and spaces") {
                             ForEach(rooms) { room in
                                 NavigationLink(value: room) { LocationRow(location: room, showsSummary: true) }

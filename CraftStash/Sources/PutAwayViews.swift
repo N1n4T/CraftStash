@@ -195,10 +195,7 @@ struct LocationPickerView: View {
                 ContentUnavailableView {
                     Label("Where will it go?", systemImage: "archivebox")
                 } description: {
-                    VStack(spacing: 12) {
-                        Text("Start with the room or space, then its furniture and boxes.")
-                        StorageLevelsHint()
-                    }
+                    Text("Start with the room or space, then its furniture and boxes.")
                 } actions: {
                     Button("Add storage") { addingStorage = true }
                         .buttonStyle(.borderedProminent)

@@ -15,6 +15,8 @@ final class Item {
     var themes: [String]
     /// Web link to the product image. Images are never copied onto the phone.
     var imageURL: String?
+    /// A photo you took or picked when adding by hand (shown instead of the web image).
+    @Attribute(.externalStorage) var photoData: Data?
     var productPageURL: String?
     /// "Tim Holtz import", "Lens search" or "Typed search".
     var source: String

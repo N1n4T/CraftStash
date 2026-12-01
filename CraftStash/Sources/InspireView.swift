@@ -21,6 +21,7 @@ struct InspireView: View {
                             ChallengeSection(items: items, webPage: $webPage)
                             ColourStorySection(items: items, webPage: $webPage)
                             ThemeOfTheDaySection(items: items, webPage: $webPage)
+                            VideoPreviewSection(webPage: $webPage)
                             GoesWellTogetherSection()
                         }
                         .padding(.vertical)

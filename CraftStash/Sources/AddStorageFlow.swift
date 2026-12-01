@@ -61,26 +61,6 @@ struct StorageTrail: View {
     }
 }
 
-/// Explains the levels: Room or space › Furniture (optional) › Boxes.
-struct StorageLevelsHint: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Label("Room or space", systemImage: "house")
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                Label("Furniture", systemImage: "square.grid.3x3")
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                Label("Boxes", systemImage: "shippingbox")
-            }
-            .font(.caption.weight(.medium))
-            .labelStyle(.titleAndIcon)
-            Text("Furniture is optional: a binder or basket can sit straight in a room.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct StepHeader: View {
     let step: Int
     let title: String
@@ -118,14 +98,8 @@ private struct WhereStep: View {
 
     var body: some View {
         List {
-            Section {
-                StorageLevelsHint()
-            } header: {
-                StepHeader(step: 1, title: "Where is it?")
-            }
-
             if !rooms.isEmpty {
-                Section("Your rooms and spaces") {
+                Section {
                     ForEach(rooms) { room in
                         Button {
                             path.append(.what(room))
@@ -137,6 +111,11 @@ private struct WhereStep: View {
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                             }
                         }
+                    }
+                } header: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        StepHeader(step: 1, title: "Where is it?")
+                        Text("Your rooms and spaces")
                     }
                 }
             }
@@ -157,7 +136,14 @@ private struct WhereStep: View {
                         .disabled(customName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
-                Text(rooms.isEmpty ? "Add a room or space" : "Or add a new room or space")
+                if rooms.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        StepHeader(step: 1, title: "Where is it?")
+                        Text("Add a room or space")
+                    }
+                } else {
+                    Text("Or add a new room or space")
+                }
             }
         }
         .navigationTitle("Add storage")

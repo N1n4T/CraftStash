@@ -6,10 +6,39 @@ import UniformTypeIdentifiers
 /// then imports for particular brands.
 struct AddView: View {
     @State private var showingImport = false
+    @State private var addingItem = false
+    /// What you've added this visit, newest first, so you can see it worked.
+    @State private var justAdded: [Item] = []
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Button {
+                        addingItem = true
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Add an item").font(.headline)
+                                Text("Type its name, pick a category, add a photo if you like.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "plus.circle.fill").font(.title2)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+
+                if !justAdded.isEmpty {
+                    Section("Just added") {
+                        ForEach(justAdded) { item in
+                            NavigationLink(value: item) { ItemRow(item: item) }
+                        }
+                    }
+                }
+
                 Section {
                     ComingSoonRow(title: "Photograph a pile",
                                   detail: "Snap several supplies at once; the app identifies each one.",
@@ -24,7 +53,7 @@ struct AddView: View {
                                   detail: "Everything in one drawer or box in one go.",
                                   symbol: "square.stack.3d.up")
                 } header: {
-                    Text("Add supplies")
+                    Text("Faster ways to add")
                 }
 
                 Section {
@@ -52,6 +81,10 @@ struct AddView: View {
             .sheet(isPresented: $showingImport) {
                 TimHoltzImportView()
             }
+            .sheet(isPresented: $addingItem) {
+                AddItemView { item in justAdded.insert(item, at: 0) }
+            }
+            .navigationDestination(for: Item.self) { ItemDetailView(item: $0) }
         }
     }
 }
